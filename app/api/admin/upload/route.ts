@@ -92,6 +92,9 @@ export async function POST(request: NextRequest) {
         details: uploadError,
       });
 
+      // Lấy error code một cách an toàn (nếu có)
+      const errorCode = 'code' in uploadError ? (uploadError as any).code : undefined;
+
       // Kiểm tra các lỗi cụ thể
       if (uploadError.message?.includes('Bucket not found') || uploadError.message?.includes('does not exist')) {
         return NextResponse.json(
@@ -111,7 +114,7 @@ export async function POST(request: NextRequest) {
           uploadError.message?.includes('invalid token')) {
         console.error('❌ [UPLOAD] JWT/JWS error:', {
           message: uploadError.message,
-          code: uploadError.code,
+          code: errorCode,
           hint: 'Service Role Key có thể không hợp lệ hoặc format sai'
         });
         return NextResponse.json(
@@ -119,21 +122,21 @@ export async function POST(request: NextRequest) {
             error: 'Lỗi xác thực JWT',
             details: 'Service Role Key không hợp lệ. Vui lòng kiểm tra SUPABASE_SERVICE_ROLE_KEY trong .env.local. Key phải là JWT token hợp lệ từ Supabase Dashboard.',
             errorType: 'JWT_ERROR',
-            errorCode: uploadError.code
+            errorCode: errorCode
           },
           { status: 500 }
         );
       }
 
       // Kiểm tra lỗi RLS
-      if (uploadError.message?.includes('row-level security') || uploadError.message?.includes('RLS') || uploadError.code === '42501') {
+      if (uploadError.message?.includes('row-level security') || uploadError.message?.includes('RLS') || errorCode === '42501') {
         console.error('❌ [UPLOAD] RLS Policy error - Service Role Client should bypass RLS');
         return NextResponse.json(
           { 
             error: 'Lỗi quyền truy cập Storage',
             details: 'Vui lòng kiểm tra RLS policies cho bucket "property-assets". Đảm bảo SUPABASE_SERVICE_ROLE_KEY đã được cấu hình đúng trong .env.local',
             errorType: 'RLS_ERROR',
-            errorCode: uploadError.code
+            errorCode: errorCode
           },
           { status: 500 }
         );
@@ -144,7 +147,7 @@ export async function POST(request: NextRequest) {
           error: 'Không thể upload file',
           details: uploadError.message || 'Lỗi không xác định',
           errorType: 'UPLOAD_ERROR',
-          errorCode: uploadError.code
+          errorCode: errorCode
         },
         { status: 500 }
       );
